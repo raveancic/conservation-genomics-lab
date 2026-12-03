@@ -1,0 +1,25 @@
+# macOS
+.DS_Store
+
+# Raw sequencing data
+data/fastq/*
+data/reference/*
+
+# Analysis outputs
+results/*
+
+# Temporary and log files
+*.tmp
+*.log
+
+# Python
+__pycache__/
+.venv/
+
+# R
+.Rhistory
+.RData
+.Rproj.user/
+
+# Preserve directory structure
+!.gitkeep
