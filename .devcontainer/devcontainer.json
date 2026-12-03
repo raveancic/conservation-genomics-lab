@@ -1,0 +1,32 @@
+{
+    "name": "Conservation Genomics Lab",
+
+    "build": {
+        "dockerfile": "Dockerfile",
+        "context": "."
+    },
+
+    "remoteUser": "mambauser",
+
+    "customizations": {
+        "vscode": {
+            "settings": {
+                "terminal.integrated.defaultProfile.linux": "bash",
+                "files.autoSave": "afterDelay",
+                "editor.fontSize": 14
+            },
+            "extensions": [
+                "ms-python.python",
+                "REditorSupport.r"
+            ]
+        }
+    },
+
+    "hostRequirements": {
+        "cpus": 2,
+        "memory": "4gb",
+        "storage": "16gb"
+    },
+
+    "postCreateCommand": "echo 'Conservation Genomics Lab - Environment ready'"
+}
