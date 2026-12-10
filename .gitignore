@@ -1,7 +1,7 @@
 # macOS
 .DS_Store
 
-# Raw sequencing data
+# Sequencing data
 data/fastq/*
 data/reference/*
 
@@ -10,6 +10,7 @@ results/*
 
 # Temporary and log files
 *.tmp
+*.part
 *.log
 
 # Python
