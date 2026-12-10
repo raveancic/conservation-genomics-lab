@@ -103,3 +103,10 @@ rappresenta un'analisi completa dell'intero genoma.
 
 Non sono state introdotte reads sintetiche, adattatori
 artificiali o modifiche ai genotipi.
+
+## Istruzioni del laboratorio
+
+Segui le istruzioni dettagliate del laboratorio:
+
+- [Tutorial in italiano](tutorials/README.it.md)
+- [Tutorial in inglese](tutorials/README.md)

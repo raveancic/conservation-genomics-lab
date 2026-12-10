@@ -97,3 +97,10 @@ does not represent a complete whole-genome analysis.
 
 No synthetic reads, artificial adapters or modified
 genotypes were introduced.
+
+## Laboratory tutorials
+
+Follow the step-by-step laboratory instructions:
+
+- [English tutorials](tutorials/README.md)
+- [Italian tutorials](tutorials/README.it.md)
