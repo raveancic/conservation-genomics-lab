@@ -1,8 +1,3 @@
----
-noteId: "dae25770f4c411f19ebb4399050ad0a8"
-tags: []
-
----
 
 # 07 — Processamento BAM: ordinamento, mate e duplicati
 
@@ -151,9 +146,16 @@ samtools view -f 3 results/alignment/${SAMPLE}.fixmate.bam \
 | `head -n 5` | Mostra i primi cinque record |
 | `cut -f 1,12-` | Mostra il QNAME e tutti i TAG opzionali |
 
-I TAG `MC` e `MQ` erano già presenti negli allineamenti
-generati da BWA MEM. Dopo `fixmate -m`, ci aspettiamo
-di osservare anche il nuovo TAG `ms:i:`.
+Il confronto conferma che i TAG `MC` e `MQ` erano
+già presenti negli allineamenti prodotti da BWA.
+
+Il comando `fixmate -m` aggiunge il TAG `ms:i:`,
+calcolato come somma dei Phred score delle basi
+del mate con qualità maggiore o uguale a Q15.
+
+Questo punteggio viene utilizzato da `markdup`
+per selezionare il frammento con la migliore
+qualità complessiva tra i potenziali duplicati.
 
 `fixmate` non effettua un nuovo allineamento
 e non corregge le sequenze nucleotidiche delle reads.
