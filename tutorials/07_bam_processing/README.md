@@ -1,73 +1,587 @@
-# 07 — BAM processing: sorting, mates and duplicates
-
-**English** | [Italiano](README.it.md)
-
-[Tutorial index](../README.md)
-
-**Objective:** Prepare a coordinate-sorted, duplicate-marked and indexed BAM for downstream analysis.
-
-**Software:** [SAMtools](https://www.htslib.org/)
-
-Run commands from the project root in the main terminal unless otherwise stated.
-
-## Action 1 — Sort by read name
-
-**Why?** Group records with the same query name so that R1 and R2 from the same fragment can be examined together. `-n` selects natural query-name sorting.
-
-```bash
-time samtools sort -n \
-    -o results/alignment/${SAMPLE}.namesort.bam \
-    results/alignment/${SAMPLE}.bam
-```
-
-## Action 2 — Update mate information
-
-**Why?** `fixmate` updates mate coordinates, template length and mate-related flags, and supplies mate CIGAR information. `-m` adds mate scores (`ms`) used by markdup. It does not realign reads or correct nucleotide sequences.
-
-```bash
-time samtools fixmate -m \
-    results/alignment/${SAMPLE}.namesort.bam \
-    results/alignment/${SAMPLE}.fixmate.bam
-```
-
-## Action 3 — Sort by genomic coordinate
-
-**Why?** Coordinate sorting groups alignments by reference sequence and position, not by read name. This is required for markdup and indexing.
-
-```bash
-time samtools sort \
-    -o results/alignment/${SAMPLE}.sorted.bam \
-    results/alignment/${SAMPLE}.fixmate.bam
-```
-
-## Action 4 — Mark potential duplicates
-
-**Why?** Reads with matching fragment-end coordinates and orientation may derive from copies of the same original molecule. markdup uses alignment and mate information and base-quality scores to select a representative. `-s` prints statistics; without `-r`, duplicates remain in the BAM with flag 0x400.
-
-```bash
-time samtools markdup -s \
-    results/alignment/${SAMPLE}.sorted.bam \
-    results/alignment/${SAMPLE}.marked.bam
-```
-
-**Expected result:** Pilot: 29,332 primary alignment records marked as duplicates; this is a count of records, not pairs.
-
-## Action 5 — Index and check the final BAM
-
-**Why?** The BAI enables random access to genomic intervals. quickcheck verifies the header and end-of-file marker; it is not an exhaustive validation of every record.
-
-```bash
-samtools index results/alignment/${SAMPLE}.marked.bam
-samtools quickcheck -v results/alignment/${SAMPLE}.marked.bam
-ll results/alignment/
-```
-
-**Expected result:** A `.marked.bam` and `.marked.bam.bai`; quickcheck prints nothing if the basic check passes.
-
-## Notes and interpretation
-
-Question: Why is name sorting needed before fixmate but coordinate sorting needed before markdup? Keep the intermediate files for the exercise. Duplicate marking is a heuristic, not proof of PCR duplication; the deposited read names do not retain optical-coordinate information.
+---
+noteId: "e0e22380f4c411f19ebb4399050ad0a8"
+tags: []
 
 ---
 
-[← Previous module](../06_read_alignment/README.md) | [Tutorial index](../README.md) | [Next module →](../08_alignment_statistics/README.md)
+# 07 — BAM processing: sorting, mate information and duplicates
+
+**English** | [Italiano](README.it.md)
+
+[← Tutorial index](../README.md)
+
+## 1. Sort reads by name
+
+Before identifying potential duplicates,
+we need to process the BAM file generated
+in module 06 using [SAMtools](https://www.htslib.org/).
+
+Sorting by read name groups alignment records
+with the same identifier (QNAME), bringing together
+R1 and R2 from the same DNA fragment.
+
+```bash
+# Sort alignment records by read name
+time samtools sort -n \
+    -o results/alignment/${SAMPLE}.namesort.bam \
+    results/alignment/${SAMPLE}.bam
+
+# Check the generated BAM file
+ll results/alignment/${SAMPLE}.namesort.bam
+
+# Check the sorting order
+samtools view -H results/alignment/${SAMPLE}.namesort.bam | grep '^@HD'
+```
+
+| Option | Description |
+| --- | --- |
+| `sort` | Sort alignment records |
+| `-n` | Natural sorting by read name |
+| `-o` | Output filename |
+
+Output:
+
+```text
+-rw-rw-rw- 1 mambauser mambauser 67M Dec 10 17:46 results/alignment/IRCA-F2-5026.namesort.bam
+@HD     VN:1.5  SO:queryname    SS:queryname:natural
+```
+
+The `SO` (Sorting Order) field in the BAM header
+indicates the declared sorting order.
+
+| Field | Description |
+| --- | --- |
+| `SO:queryname` | Sorting by read name |
+| `SS:queryname:natural` | Natural sorting of read identifiers |
+
+We can inspect the first ten records,
+displaying only the first four fields:
+
+```bash
+# Inspect the first ten alignment records
+samtools view results/alignment/${SAMPLE}.namesort.bam \
+    | head -n 10 | cut -f 1-4
+```
+
+<details>
+<summary>Output — Name-sorted alignment records (excerpt)</summary>
+
+```text
+ERR340344.123   99      chr22_region2   45209
+ERR340344.123   147     chr22_region2   45645
+ERR340344.3666  83      chr24_region2   48560
+ERR340344.3666  163     chr24_region2   48334
+ERR340344.3683  83      chr25_region2   18031
+ERR340344.3683  163     chr25_region2   17864
+```
+
+</details>
+
+Records sharing the same QNAME are grouped together,
+regardless of their position on the reference.
+
+## 2. Update mate information
+
+The `fixmate` command uses information from
+the two reads belonging to the same DNA fragment
+to update the fields describing their
+relative alignment.
+
+```bash
+# Update mate information and add mate scores
+time samtools fixmate -m \
+    results/alignment/${SAMPLE}.namesort.bam \
+    results/alignment/${SAMPLE}.fixmate.bam
+
+# Check the generated BAM file
+ll results/alignment/${SAMPLE}.fixmate.bam
+
+# Check the sorting order
+samtools view -H results/alignment/${SAMPLE}.fixmate.bam | grep '^@HD'
+```
+
+<details>
+<summary>Output — SAMtools fixmate</summary>
+
+```text
+real    0m5.511s
+user    0m4.082s
+sys     0m0.124s
+-rw-rw-rw- 1 mambauser mambauser 69M Dec 10 17:53 results/alignment/IRCA-F2-5026.fixmate.bam
+@HD     VN:1.5  SO:queryname    SS:queryname:natural
+```
+
+</details>
+
+| Field or TAG | Description |
+| --- | --- |
+| `RNEXT` | Reference sequence of the mate |
+| `PNEXT` | Alignment position of the mate |
+| `TLEN` | Observed template length |
+| `FLAG` | Information about mate status |
+| `MC` | Mate CIGAR string |
+| `MQ` | Mate mapping quality |
+| `ms` | Mate score based on base qualities |
+
+The `-m` option adds the `ms` (mate score) TAG,
+which is subsequently used by `markdup`
+to select a representative among potential duplicates.
+
+The BAM remains sorted by read name (`SO:queryname`).
+The increase in size from 67 to 69 MiB is consistent
+with the addition of information to the BAM records.
+
+### Compare information before and after fixmate
+
+Compare optional TAGs before and after `fixmate`.
+
+```bash
+# Inspect optional TAGs before fixmate
+samtools view -f 3 results/alignment/${SAMPLE}.namesort.bam \
+    | head -n 5 | cut -f 1,12-
+
+# Inspect optional TAGs after fixmate
+samtools view -f 3 results/alignment/${SAMPLE}.fixmate.bam \
+    | head -n 5 | cut -f 1,12-
+```
+
+| Option | Description |
+| --- | --- |
+| `-f 3` | Selects records with the paired and properly paired FLAG bits |
+| `head -n 5` | Displays the first five records |
+| `cut -f 1,12-` | Displays QNAME and all optional TAGs |
+
+The `MC` and `MQ` TAGs were already present in the
+alignments generated by BWA MEM. After `fixmate -m`,
+we also expect to observe the new `ms:i:` TAG.
+
+`fixmate` does not realign the reads
+or correct their nucleotide sequences.
+
+## 3. Sort by genomic coordinates
+
+Once mate information has been updated,
+alignment records are sorted by reference
+sequence and genomic position.
+
+```bash
+# Sort alignment records by genomic coordinates
+time samtools sort \
+    -o results/alignment/${SAMPLE}.sorted.bam \
+    results/alignment/${SAMPLE}.fixmate.bam
+
+# Check the generated BAM file
+ll results/alignment/${SAMPLE}.sorted.bam
+
+# Check the sorting order
+samtools view -H results/alignment/${SAMPLE}.sorted.bam | grep '^@HD'
+```
+
+Generated file (size observed during testing):
+
+```text
+53M  IRCA-F2-5026.sorted.bam
+```
+
+Header output:
+
+```text
+@HD     VN:1.5  SO:coordinate
+```
+
+The `SO:coordinate` field indicates that the BAM
+is declared to be sorted by genomic coordinates.
+
+Inspect the first ten records to observe
+the new sorting order:
+
+```bash
+# Inspect the first ten coordinate-sorted records
+samtools view results/alignment/${SAMPLE}.sorted.bam \
+    | head -n 10 | cut -f 1-4
+```
+
+<details>
+<summary>Output — Coordinate-sorted alignment records</summary>
+
+```text
+ERR340344.19089812      121     chr1_region2    1
+ERR340344.19089812      181     chr1_region2    1
+ERR340344.46904259      117     chr1_region2    1
+ERR340344.46904259      185     chr1_region2    1
+ERR340344.75545235      121     chr1_region2    1
+ERR340344.75545235      181     chr1_region2    1
+ERR340344.80481634      121     chr1_region2    1
+ERR340344.80481634      181     chr1_region2    1
+ERR340344.138473366     117     chr1_region2    1
+ERR340344.138473366     185     chr1_region2    1
+```
+
+</details>
+
+| Field | Description |
+| --- | --- |
+| 1 — QNAME | Read identifier |
+| 2 — FLAG | Alignment information |
+| 3 — RNAME | Reference sequence |
+| 4 — POS | Genomic position |
+
+Records are sorted according to the order of reference
+sequences in the header (`@SQ`) and, within each sequence,
+according to position (`POS`). The first ten records
+all refer to `chr1_region2` and have `POS = 1`, but
+not all are necessarily mapped: some FLAGs indicate
+unmapped reads assigned coordinates based on their mate.
+
+Coordinate sorting can facilitate BAM compression
+because records with similar characteristics
+are located close to one another within the file.
+
+### Read name sorting and coordinate sorting
+
+| Sorting | Criterion | Application |
+| --- | --- | --- |
+| Read name | Read identifier | Updating mate information |
+| Coordinate | Reference sequence and position | Duplicate identification and indexing |
+
+Sorting does not realign the reads; it changes
+the order of records within the file.
+The header check verifies the declared sorting order;
+inspecting the first records illustrates that order.
+
+## 4. Identify and mark duplicates
+
+During sequencing library preparation,
+PCR amplification can generate multiple copies
+of the same original DNA molecule.
+
+These copies do not represent independent observations
+of the molecule and may influence downstream analyses,
+including coverage estimation and variant calling.
+
+SAMtools `markdup` identifies potential duplicates
+by comparing fragment endpoint coordinates,
+read orientation and mate information.
+A representative is selected among potential duplicates
+based on base quality scores.
+
+```bash
+# Identify and mark potential duplicate reads
+time samtools markdup -s \
+    results/alignment/${SAMPLE}.sorted.bam \
+    results/alignment/${SAMPLE}.marked.bam
+
+# Check the generated BAM file
+ll results/alignment/${SAMPLE}.marked.bam
+
+# Check the sorting order
+samtools view -H results/alignment/${SAMPLE}.marked.bam | grep '^@HD'
+```
+
+The `-s` option displays statistics.
+We do not use `-r`, so duplicates are not physically
+removed from the BAM but are identified using
+FLAG `0x400` (decimal 1024).
+
+<details>
+<summary>Full output — SAMtools markdup</summary>
+
+```text
+COMMAND: samtools markdup -s results/alignment/IRCA-F2-5026.sorted.bam results/alignment/IRCA-F2-5026.marked.bam
+READ: 637996
+WRITTEN: 637996
+EXCLUDED: 15284
+EXAMINED: 622712
+PAIRED: 608590
+SINGLE: 14122
+DUPLICATE PAIR: 20350
+DUPLICATE SINGLE: 8982
+DUPLICATE PAIR OPTICAL: 0
+DUPLICATE SINGLE OPTICAL: 0
+DUPLICATE NON PRIMARY: 0
+DUPLICATE NON PRIMARY OPTICAL: 0
+DUPLICATE PRIMARY TOTAL: 29332
+DUPLICATE TOTAL: 29332
+ESTIMATED_LIBRARY_SIZE: 4448137
+
+real    0m4.734s
+user    0m3.896s
+sys     0m0.109s
+```
+
+</details>
+
+### Interpret duplicate marking statistics
+
+| Parameter | Value | Description |
+| --- | ---: | --- |
+| READ | 637,996 | Records read from the BAM |
+| WRITTEN | 637,996 | Records written to the BAM |
+| EXCLUDED | 15,284 | Records excluded from duplicate detection |
+| EXAMINED | 622,712 | Records examined |
+| PAIRED | 608,590 | Records examined as part of a pair |
+| SINGLE | 14,122 | Records examined individually |
+| DUPLICATE PAIR | 20,350 | Duplicate reads belonging to pairs |
+| DUPLICATE SINGLE | 8,982 | Duplicate reads identified individually |
+| DUPLICATE TOTAL | 29,332 | Records marked as duplicates |
+| ESTIMATED_LIBRARY_SIZE | 4,448,137 | Estimated library complexity |
+
+The percentage of duplicates relative to the total
+number of BAM records is:
+
+```text
+(29332 / 637996) × 100 = 4.60%
+```
+
+Relative to the examined records only:
+
+```text
+(29332 / 622712) × 100 = 4.71%
+```
+
+Note that `DUPLICATE PAIR` counts individual reads
+belonging to duplicate pairs, rather than pairs.
+The number of records read and written is identical:
+no records were removed from the BAM.
+
+### Verify duplicate marking
+
+Count records marked as duplicates before and after
+`markdup` directly.
+
+```bash
+# Count duplicate records before duplicate marking
+samtools view -c -f 1024 results/alignment/${SAMPLE}.sorted.bam
+
+# Count duplicate records after duplicate marking
+samtools view -c -f 1024 results/alignment/${SAMPLE}.marked.bam
+```
+
+| Option | Description |
+| --- | --- |
+| `-c` | Counts records instead of displaying them |
+| `-f 1024` | Selects records with the duplicate FLAG bit |
+
+We expect 0 before marking (if no duplicate flags
+were already present) and 29,332 after, consistent
+with the `markdup` statistics.
+
+We can also inspect some duplicate records:
+
+```bash
+# Inspect duplicate alignment records
+samtools view -f 1024 results/alignment/${SAMPLE}.marked.bam \
+    | head -n 5 | cut -f 1-9
+```
+
+<details>
+<summary>Output — Alignment records marked as duplicates</summary>
+
+```text
+ERR340344.13876241      1145    chr1_region2    159     60      85M       =       159     0
+ERR340344.44299618      1123    chr1_region2    1083    60      100M      =       1436    427
+ERR340344.44299618      1171    chr1_region2    1436    60      74M       =       1083    -427
+ERR340344.147456119     1097    chr1_region2    1844    60      101M      =       1844    0
+ERR340344.52025598      1187    chr1_region2    2529    60      101M      =       2710    280
+```
+
+</details>
+
+All displayed records contain the `0x400` bit
+in their FLAG field. For example, for the two reads
+with QNAME `ERR340344.44299618`:
+
+```text
+99  + 1024 = 1123
+147 + 1024 = 1171
+```
+
+The FLAG retains the other bits and indicates
+that the record has been marked as a duplicate.
+
+Finally, verify that the total number of records
+has not changed:
+
+```bash
+# Count all alignment records before duplicate marking
+samtools view -c results/alignment/${SAMPLE}.sorted.bam
+
+# Count all alignment records after duplicate marking
+samtools view -c results/alignment/${SAMPLE}.marked.bam
+```
+
+Expected output, based on `READ` and `WRITTEN`:
+
+```text
+637996
+637996
+```
+
+### PCR duplicates and optical duplicates
+
+Identical alignment coordinates allow us to identify
+potential duplicates but do not necessarily demonstrate
+that they originate from amplification of the same molecule.
+
+In this exercise, we did not enable optical duplicate
+classification (`-d`). Furthermore, the read names used
+here do not contain the original optical coordinates.
+Zero values in the `OPTICAL` fields therefore do not
+necessarily indicate an absence of optical duplicates.
+
+For further information:
+[SAMtools duplicate marking](https://www.htslib.org/algorithms/duplicate.html).
+
+## 5. Index and validate the final BAM file
+
+Indexing a coordinate-sorted BAM enables direct access
+to alignments within specific genomic regions
+without reading the entire file.
+
+```bash
+# Index the coordinate-sorted BAM
+samtools index results/alignment/${SAMPLE}.marked.bam
+
+# Perform a basic integrity check
+samtools quickcheck -v results/alignment/${SAMPLE}.marked.bam
+
+# Check the final BAM and its index
+ll results/alignment/${SAMPLE}.marked.bam*
+
+# Inspect the generated alignment files
+ll results/alignment/
+```
+
+The `quickcheck` command checks for a valid header
+and an end-of-file marker. If successful, it produces
+no output. However, it does not comprehensively
+validate every record in the file.
+
+<details>
+<summary>Output — Files generated during BAM processing (earlier test)</summary>
+
+```text
+total 512M
+drwxrwxrwx+ 2 mambauser mambauser 4.0K Dec 10 12:52 .
+drwxrwxrwx+ 6 mambauser root      4.0K Dec 10 12:35 ..
+-rw-rw-rw-  1 mambauser mambauser  67M Dec 10 17:23 IRCA-F2-5026.bam
+-rw-rw-rw-  1 mambauser mambauser 2.4K Dec 10 12:52 IRCA-F2-5026.coverage.tsv
+-rw-rw-rw-  1 mambauser mambauser  69M Dec 10 17:42 IRCA-F2-5026.fixmate.bam
+-rw-rw-rw-  1 mambauser mambauser  53M Dec 10 17:42 IRCA-F2-5026.marked.bam
+-rw-rw-rw-  1 mambauser mambauser  14K Dec 10 17:43 IRCA-F2-5026.marked.bam.bai
+-rw-rw-rw-  1 mambauser mambauser  67M Dec 10 17:42 IRCA-F2-5026.namesort.bam
+-rw-rw-rw-  1 mambauser mambauser 205M Dec 10 17:23 IRCA-F2-5026.sam
+-rw-rw-rw-  1 mambauser mambauser  53M Dec 10 17:42 IRCA-F2-5026.sorted.bam
+```
+
+</details>
+
+The `.coverage.tsv` file was already present
+during testing and will be generated in module 08.
+
+### Random access to a genomic region
+
+Once the BAM index (`.bai`) has been generated,
+we can retrieve alignments overlapping
+a specific region of the reference.
+
+```bash
+# Retrieve alignments from a specific genomic interval
+samtools view results/alignment/${SAMPLE}.marked.bam \
+    chr22_region2:45000-46000 | head -n 5
+```
+
+<details>
+<summary>Output — Alignments in the selected region (first nine fields)</summary>
+
+```text
+ERR340344.47468185      163     chr22_region2   44908   60      101M      =       45129   322
+ERR340344.52506761      1123    chr22_region2   44911   60      100M      =       45052   242
+ERR340344.65014578      99      chr22_region2   44911   60      101M      =       45052   242
+ERR340344.26861817      99      chr22_region2   44915   60      101M      =       45244   428
+ERR340344.1322633       99      chr22_region2   44929   60      101M      =       45229   401
+```
+
+</details>
+
+The coordinates `45000-46000` refer to the reduced
+reference used in the practical and are expressed
+in 1-based inclusive format.
+
+SAMtools retrieves alignments overlapping the interval,
+not only those starting within it. For example, the
+first record starts at 44908 with CIGAR `101M`
+and ends at:
+
+```text
+44908 + 101 - 1 = 45008
+```
+
+The alignment therefore overlaps the selected region.
+The retrieved records also include reads marked as
+duplicates (for example, FLAG 1123), because no additional
+filtering was applied.
+
+We can also count all records overlapping the same region:
+
+```bash
+# Count alignment records overlapping the selected interval
+samtools view -c results/alignment/${SAMPLE}.marked.bam \
+    chr22_region2:45000-46000
+```
+
+These operations use the BAM index for direct access
+to the requested region (random access), without
+sequentially scanning all alignments.
+
+## 6. BAM processing summary
+
+| File | Size | Description | Sorting Order (SO) |
+| --- | ---: | --- | --- |
+| `.sam` | 205 MiB | Alignments in text format | `unsorted` |
+| `.bam` | 67 MiB | Alignments in compressed binary format | `unsorted` |
+| `.namesort.bam` | 67 MiB | Name-sorted BAM | `queryname` |
+| `.fixmate.bam` | 69 MiB | BAM with updated mate information | `queryname` |
+| `.sorted.bam` | 53 MiB | Coordinate-sorted BAM | `coordinate` |
+| `.marked.bam` | 53 MiB | BAM with marked duplicates | `coordinate` |
+| `.marked.bam.bai` | 14 KiB | Index of the final BAM | — |
+
+### Workflow
+
+```text
+SAM
+ │
+ ├── samtools view -b
+ ▼
+BAM
+ │
+ ├── samtools sort -n
+ ▼
+namesort.bam
+ │
+ ├── samtools fixmate -m
+ ▼
+fixmate.bam
+ │
+ ├── samtools sort
+ ▼
+sorted.bam
+ │
+ ├── samtools markdup -s
+ ▼
+marked.bam
+ │
+ ├── samtools index
+ ▼
+marked.bam + marked.bam.bai
+```
+
+We retain intermediate files to explore the different
+processing steps during the practical.
+
+The `IRCA-F2-5026.marked.bam` file and its index
+will be used for downstream analyses.
+
+---
+
+[← 06 — Read alignment](../06_read_alignment/README.md) | [Tutorial index](../README.md) | [08 — Alignment statistics →](../08_alignment_statistics/README.md)
