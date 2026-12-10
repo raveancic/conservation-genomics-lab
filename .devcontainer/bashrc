@@ -1,0 +1,27 @@
+# Conservation Genomics Lab - Bash configuration
+
+# File and directory listing
+alias ls='ls --color=auto'
+alias ll='ls -alh'
+alias la='ls -A'
+alias l='ls -CF'
+
+# Directory navigation
+alias ..='cd ..'
+alias ...='cd ../..'
+alias ....='cd ../../..'
+
+# Human-readable disk usage
+alias df='df -h'
+alias du='du -h'
+
+# Command history
+HISTSIZE=10000
+HISTFILESIZE=20000
+HISTCONTROL=ignoreboth
+
+# Append commands to history
+shopt -s histappend
+
+# Check terminal size after each command
+shopt -s checkwinsize

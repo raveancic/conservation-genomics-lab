@@ -4,7 +4,7 @@ USER root
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-    git curl wget less tree nano procps unzip && \
+    git curl wget less tree nano procps unzip bsdextrautils && \
     rm -rf /var/lib/apt/lists/*
 
 USER $MAMBA_USER

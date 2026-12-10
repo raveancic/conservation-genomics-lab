@@ -1,5 +1,7 @@
 # Conservation Genomics Lab
 
+**English** | [Italiano](README.it.md)
+
 A hands-on bioinformatics laboratory for university
 students attending the Conservation Genetics course.
 
