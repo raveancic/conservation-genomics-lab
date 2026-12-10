@@ -470,7 +470,6 @@ total 512M
 drwxrwxrwx+ 2 mambauser mambauser 4.0K Dec 10 12:52 .
 drwxrwxrwx+ 6 mambauser root      4.0K Dec 10 12:35 ..
 -rw-rw-rw-  1 mambauser mambauser  67M Dec 10 17:23 IRCA-F2-5026.bam
--rw-rw-rw-  1 mambauser mambauser 2.4K Dec 10 12:52 IRCA-F2-5026.coverage.tsv
 -rw-rw-rw-  1 mambauser mambauser  69M Dec 10 17:42 IRCA-F2-5026.fixmate.bam
 -rw-rw-rw-  1 mambauser mambauser  53M Dec 10 17:42 IRCA-F2-5026.marked.bam
 -rw-rw-rw-  1 mambauser mambauser  14K Dec 10 17:43 IRCA-F2-5026.marked.bam.bai
@@ -481,8 +480,6 @@ drwxrwxrwx+ 6 mambauser root      4.0K Dec 10 12:35 ..
 
 </details>
 
-Il file `.coverage.tsv` era già presente durante
-il collaudo e verrà generato nel modulo 08.
 
 ### Accesso diretto a una regione genomica
 
