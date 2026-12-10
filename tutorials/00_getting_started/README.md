@@ -1,37 +1,64 @@
-# 00 — Getting started: GitHub Codespaces
+
+# 00 — Getting started with GitHub Codespaces
 
 **English** | [Italiano](README.it.md)
 
-[Tutorial index](../README.md)
+[← Tutorial index](../README.md)
 
-**Objective:** Create an independent Linux workspace in the browser.
+## 1. Create your Codespace
 
-**Software:** [GitHub](https://github.com/) · [Codespaces](https://github.com/features/codespaces) · [Visual Studio Code](https://code.visualstudio.com/)
+Sign in to [GitHub](https://github.com/) and open the
+[Conservation Genomics Lab repository](https://github.com/raveancic/conservation-genomics-lab).
 
-## Action 1 — Create your workspace
+Select **Code → Codespaces → Create codespace on main**.
 
-**Why?** Sign in to a free GitHub account (check that you have Codespaces quota available). Open the [lab repository](https://github.com/raveancic/conservation-genomics-lab), select **Code → Codespaces → Create codespace on main**, and choose the 2-core machine if prompted. Alternatively use [this link](https://codespaces.new/raveancic/conservation-genomics-lab). No fork or local software installation is needed.
+Use a 2-core machine if prompted.
 
-## Action 2 — Open the terminal and check the environment
+GitHub Codespaces provides an independent Linux environment
+with all the bioinformatics software already installed.
+No local installation or repository fork is required.
 
-**Why?** In the browser editor, open Terminal → New Terminal. The software is installed automatically by the devcontainer. Check the commands before starting.
+## 2. Open the terminal
+
+In Visual Studio Code, select **Terminal → New Terminal**.
 
 ```bash
-pwd
-nproc
+pwd     # Display the current working directory
+nproc   # Check the number of available CPUs
+```
+
+The working directory should be:
+
+`/workspaces/conservation-genomics-lab`
+
+## 3. Check the software environment
+
+```bash
+# Locate the software required for the laboratory
 for TOOL in fastqc multiqc fastp bwa samtools bcftools seqkit python Rscript; do
     command -v "$TOOL"
 done
 ```
 
-**Expected result:** The working directory is `/workspaces/conservation-genomics-lab`; the tools should be available under `/opt/conda/bin/`.
+The software is installed through the Conda environment
+under `/opt/conda/bin/`.
 
-## Notes and interpretation
+Use the same Bash terminal throughout the laboratory
+to preserve the variables defined during the analysis.
 
-Each student has a separate workspace. No `git push` is needed. Use the same main Bash terminal for all analysis commands. If you open a new analysis terminal, restore the variables from module 02. Do not copy the shell prompt or expected output into the terminal. Stop if a command reports an error.
+## 4. The dataset
 
-The dataset contains public sequencing data from 12 Iranian wild goats (*Capra aegagrus*), 24 paired-end FASTQ files and 39 reference segments (3,978,000 bp in total). Source: ENA/NextGen; [Alberto et al., 2018, Nature Communications](https://doi.org/10.1038/s41467-018-03206-y). We will analyse one individual manually. The population-level workflow is not part of this validated tutorial.
+We will analyse publicly available sequencing data
+from Iranian wild goats (*Capra aegagrus*).
+
+- **12 individuals**
+- **24 paired-end FASTQ files**
+- **39 autosomal genomic regions**
+- **3.978 Mb of reference sequence**
+
+Source: ENA / NextGen —
+[Alberto et al., 2018, Nature Communications](https://doi.org/10.1038/s41467-018-03206-y).
 
 ---
 
-[Tutorial index](../README.md) | [Next module →](../01_linux_and_bash/README.md)
+[← Tutorial index](../README.md) | [01 — Linux and Bash →](../01_linux_and_bash/README.md)

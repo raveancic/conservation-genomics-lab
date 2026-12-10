@@ -1,75 +1,211 @@
-# 02 — Download sequencing data and reference
+
+# 02 — Downloading sequencing data and the reference genome
 
 **English** | [Italiano](README.it.md)
 
-[Tutorial index](../README.md)
+[← Tutorial index](../README.md)
 
-**Objective:** Download and verify the paired-end reads of one individual and the reduced reference.
+The laboratory dataset is available in the
+[GitHub Release dataset-v1.0](https://github.com/raveancic/conservation-genomics-lab/releases/tag/dataset-v1.0).
 
-**Software:** [curl](https://curl.se/) · [GitHub Releases](https://github.com/raveancic/conservation-genomics-lab/releases/tag/dataset-v1.0) · [GNU Bash](https://www.gnu.org/software/bash/)
+We will start by analysing a single individual, `IRCA-F2-5026`.
 
-Run commands from the project root in the main terminal unless otherwise stated.
+## 1. Define the analysis variables
 
-## Action 1 — Set analysis variables
-
-**Why?** Variables avoid repeatedly typing paths and make commands reusable. All students use the same individual in this first exercise. Keep this terminal open; rerun this block to restore variables in a new terminal.
+Bash variables allow us to define sample identifiers,
+file paths and computational resources,
+making commands easily reusable.
 
 ```bash
-SAMPLE=IRCA-F2-5026
-THREADS=2
+SAMPLE=IRCA-F2-5026    # Sample identifier
+THREADS=2              # Number of CPUs
+
+# Dataset download URL
 BASE_URL=https://github.com/raveancic/conservation-genomics-lab/releases/download/dataset-v1.0
+
+# Reference genome and paired-end FASTQ paths
 REF=data/reference/goat.lab.fasta
 R1=data/fastq/${SAMPLE}_R1.fastq.gz
 R2=data/fastq/${SAMPLE}_R2.fastq.gz
-
-echo "$SAMPLE"
-echo "$R1"
-echo "$R2"
 ```
 
-## Action 2 — Download R1 and R2
-
-**Why?** Paired-end sequencing reads opposite ends of a library fragment. R1 and R2 are stored separately but their order and identifiers match. `curl -fL` fails on HTTP errors and follows redirects; `-o` sets the output file.
+Check the contents of the variables:
 
 ```bash
-mkdir -p data/fastq data/reference
+echo "$SAMPLE"    # Display the sample identifier
+echo "$R1"        # Display the R1 FASTQ path
+echo "$R2"        # Display the R2 FASTQ path
+```
+
+```text
+IRCA-F2-5026
+data/fastq/IRCA-F2-5026_R1.fastq.gz
+data/fastq/IRCA-F2-5026_R2.fastq.gz
+```
+
+Use the same Bash terminal throughout the analysis.
+If a new terminal is opened, redefine the variables.
+
+## 2. Download the paired-end reads
+
+In paired-end sequencing, both ends of each DNA fragment
+are sequenced separately.
+R1 and R2 reads are stored in two FASTQ files
+with corresponding read identifiers.
+
+We use [curl](https://curl.se/) to download the data.
+
+```bash
+mkdir -p data/fastq data/reference  # Create input directories
+
+# Download paired-end FASTQ files
 curl -fL "$BASE_URL/${SAMPLE}_R1.fastq.gz" -o "$R1"
 curl -fL "$BASE_URL/${SAMPLE}_R2.fastq.gz" -o "$R2"
-ll data/fastq/
+
+ll data/fastq/  # Inspect downloaded files
 ```
 
-**Expected result:** Two compressed FASTQ files, about 28 MiB each.
+Main `curl` options:
 
-## Action 3 — Download and inspect the reference
+| Option | Description |
+| --- | --- |
+| `-f` | Fail on HTTP errors |
+| `-L` | Follow URL redirects |
+| `-o` | Specify the output file |
 
-**Why?** FASTA contains nucleotide sequences; FAI indexes their names, lengths and file offsets for random access. The teaching reference is derived from CHIR1.0 (GCA_000317765.1).
+Each compressed FASTQ file is approximately 28 MiB.
+
+
+## 3. Download the reference genome
+
+The reference used in this laboratory is derived from the
+CHIR1.0 assembly (`GCA_000317765.1`) of the goat genome.
+
+It comprises 39 autosomal genomic regions, each consisting
+of a 100,000 bp core region and an additional 1,000 bp
+at each end, for a total of 3,978,000 bp.
 
 ```bash
+# Download the reference genome and its FASTA index
 curl -fL "$BASE_URL/goat.lab.fasta" -o "$REF"
 curl -fL "$BASE_URL/goat.lab.fasta.fai" -o "${REF}.fai"
-ll data/reference/
-head "$REF"
-cat "${REF}.fai"
+
+ll data/reference/  # Inspect downloaded files
 ```
 
-**Expected result:** 39 segments of 102,000 bp (100,000 bp core plus 1,000 bp padding at each end).
+<details>
+<summary>Example output — Reference files</summary>
 
-## Action 4 — Verify integrity
+```text
+total 11M
+drwxrwxrwx+ 2 mambauser root      4.0K Dec 10 12:49 .
+drwxrwxrwx+ 5 mambauser root      4.0K Dec 10 12:18 ..
+-rw-rw-rw-  1 mambauser root         0 Dec 10 12:18 .gitkeep
+-rw-rw-rw-  1 mambauser mambauser 3.9M Dec 10 12:28 goat.lab.fasta
+-rw-rw-rw-  1 mambauser mambauser 3.6K Dec 10 12:49 goat.lab.fasta.amb
+-rw-rw-rw-  1 mambauser mambauser 1.6K Dec 10 12:49 goat.lab.fasta.ann
+-rw-rw-rw-  1 mambauser mambauser 3.8M Dec 10 12:49 goat.lab.fasta.bwt
+-rw-rw-rw-  1 mambauser mambauser 1.4K Dec 10 12:49 goat.lab.fasta.fai
+-rw-rw-rw-  1 mambauser mambauser 972K Dec 10 12:49 goat.lab.fasta.pac
+-rw-rw-rw-  1 mambauser mambauser 1.9M Dec 10 12:49 goat.lab.fasta.sa
+```
 
-**Why?** SHA256 fingerprints detect differences between the downloaded files and those prepared on the HPC. Select only the entries corresponding to the downloaded sample and reference.
+At this stage, only the `.fasta` and `.fai` files
+and the hidden `.gitkeep` file will be present.
+The remaining files are indexes generated by BWA in module 06.
+
+</details>
+
+Explore the contents of the files:
 
 ```bash
+head "$REF"       # Display the first lines of the FASTA file
+cat "${REF}.fai"  # Display the FASTA index
+```
+
+<details>
+<summary>Output — FASTA sequence</summary>
+
+```text
+>chr1_region2
+GTTCAGTTGATGTTCAAGCCAAAGAATGACTGAATGGCGTTGGGTTTCAGGTCTTGGCAT
+CTTCAGTGCACCTCTGGATGGCCAAGCTCTCCAAGTTTCTGATGTCCTGTCCCCTCTCTG
+CCCTGCTGGAAAGAGGGTTGCGGGGAGGCGCTCTGAACTTTGTGTACACCTCTTGTTTCT
+GTATTTCTCAGCCAGCCTTCCATTACTTTGAGCAGCTACTATTTACAACTCAGAGAATTC
+TTTATTTATACAGCATTGGAGACTGTTTACCCATGTTGAACTAACATTAGTTTTCTTTAA
+ATGTGCTTTTAAAATGAAGAGTGGCCATTTGTAACTTTAGGAACATAACAGCTGGAGTCA
+TGATGTAAGCAAATATATACACCCTTAAATTTCTTTCCAAAGGCCCAGGAATGGGATTTT
+CCTAGTTGACGTGTTACAAACCAGAACTTTGTACACTGGTAGAGGAAAGGAATATGGAAC
+AAAATCAAACAAAAAACTTCTGGACATCTTAGAAGTTGTTTTGCAACACTGAGCAGGTAT
+```
+
+The first line, introduced by the `>` symbol, contains
+the sequence identifier. The following lines contain
+the nucleotide sequence.
+
+</details>
+
+<details>
+<summary>Output — FASTA index (first three regions)</summary>
+
+```text
+chr1_region2    102000  14      60      61
+chr2_region1    102000  103728  60      61
+chr3_region1    102000  207442  60      61
+...
+```
+
+The FAI index contains five columns:
+
+| Column | Description |
+| --- | --- |
+| NAME | Sequence identifier |
+| LENGTH | Sequence length in bp |
+| OFFSET | Position of the first base in the file, in bytes |
+| LINEBASES | Number of bases per line |
+| LINEWIDTH | Number of bytes per line, including the newline character |
+
+The index contains 39 rows,
+one for each genomic region.
+
+</details>
+
+| Format | Contents |
+| --- | --- |
+| FASTA (`.fasta`) | Reference nucleotide sequences |
+| FASTA index (`.fai`) | Information for direct sequence access |
+
+Genomic coordinates in the reduced reference are relative
+to individual segments rather than the original chromosomes.
+
+For further details, see the
+[dataset preparation documentation](../../docs/dataset_preparation.md).
+
+
+## 4. Verify data integrity
+
+SHA256 checksums allow us to verify that the downloaded files
+are identical to the original files, detecting alterations
+or errors during data transfer.
+
+```bash
+# Select and verify checksums for the downloaded files
 grep -E "data/fastq/${SAMPLE}_R[12]\.fastq\.gz$|data/reference/" \
     data/metadata/goats/SHA256SUMS \
     | sha256sum -c -
 ```
 
-**Expected result:** Four lines ending in `OK`. If any file fails, download it again before continuing.
+```text
+data/fastq/IRCA-F2-5026_R1.fastq.gz: OK
+data/fastq/IRCA-F2-5026_R2.fastq.gz: OK
+data/reference/goat.lab.fasta: OK
+data/reference/goat.lab.fasta.fai: OK
+```
 
-## Notes and interpretation
-
-Coordinates in the reduced reference are local to the named segments, not the original chromosome coordinates. See [dataset preparation](../../docs/dataset_preparation.md) for provenance.
+All four files must pass the integrity check (`OK`).
+If a file fails the check, download it again
+before proceeding with the analysis.
 
 ---
 
-[← Previous module](../01_linux_and_bash/README.md) | [Tutorial index](../README.md) | [Next module →](../03_fastq_exploration/README.md)
+[← 01 — Linux and Bash](../01_linux_and_bash/README.md) | [Tutorial index](../README.md) | [03 — FASTQ exploration →](../03_fastq_exploration/README.md)
