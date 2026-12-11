@@ -1,9 +1,3 @@
----
-noteId: "61f70110f55c11f19ebb4399050ad0a8"
-tags: []
-
----
-
 # 09 — Variant calling con BCFtools
 
 [English](README.md) | **Italiano**
